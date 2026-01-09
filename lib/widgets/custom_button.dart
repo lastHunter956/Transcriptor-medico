@@ -86,39 +86,43 @@ class _PrimaryButtonState extends State<PrimaryButton>
             borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             boxShadow: !isDisabled ? AppShadows.primaryGlow : null,
           ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: isDisabled
-                  ? null
-                  : () {
-                      HapticFeedback.mediumImpact();
-                      widget.onPressed!();
-                    },
-              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-              child: Center(
-                child: widget.isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.icon != null) ...[
-                            Icon(widget.icon, color: Colors.white, size: 20),
-                            const SizedBox(width: 10),
-                          ],
-                          Text(
-                            widget.text,
-                            style: AppTextStyles.button,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: isDisabled
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        widget.onPressed!();
+                      },
+                splashColor: Colors.white.withOpacity(0.2),
+                highlightColor: Colors.white.withOpacity(0.1),
+                child: Center(
+                  child: widget.isLoading
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
                           ),
-                        ],
-                      ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.icon != null) ...[
+                              Icon(widget.icon, color: Colors.white, size: 20),
+                              const SizedBox(width: 10),
+                            ],
+                            Text(
+                              widget.text,
+                              style: AppTextStyles.button,
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
@@ -312,6 +316,7 @@ class OptionButton extends StatelessWidget {
             vertical: AppDimensions.paddingM,
           ),
           decoration: BoxDecoration(
+            color: isHighlighted ? AppColors.primary.withOpacity(0.05) : Colors.transparent,
             border: Border.all(color: borderColor, width: 1.5),
             borderRadius: BorderRadius.circular(AppDimensions.radiusM),
           ),

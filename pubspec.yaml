@@ -1,10 +1,10 @@
 name: transcriptor_medico
-description: Aplicación de transcripción médica con IA para profesionales de la salud.
+description: "MediScribe: Aplicación de transcripción médica con IA para profesionales de la salud."
 publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.2.0 <4.0.0"
+  sdk: ">=3.5.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -22,7 +22,7 @@ dependencies:
   audioplayers: ^6.1.0
 
   # File Management
-  file_picker: ^6.1.1
+  file_picker: ^8.0.0
   path_provider: ^2.1.2
 
   # Permissions
@@ -45,6 +45,7 @@ dependencies:
   fluttertoast: ^8.2.4
   google_fonts: ^6.1.0
   flutter_markdown: ^0.6.18
+  url_launcher: ^6.2.4
 
   # Utilities
   intl: ^0.18.1
@@ -57,6 +58,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#2A78C8"
+  adaptive_icon_foreground: "assets/icon.png"
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/

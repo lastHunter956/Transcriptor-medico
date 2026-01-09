@@ -21,16 +21,32 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _headerController = TextEditingController();
+  bool _controllersInitialized = false;
 
   @override
   void initState() {
     super.initState();
-    _initControllers();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initControllers();
+    });
   }
 
   void _initControllers() {
+    if (_controllersInitialized) return;
     final settings = context.read<SettingsProvider>();
     _headerController.text = settings.headerConfig.content;
+    _controllersInitialized = true;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_controllersInitialized) {
+      final settings = context.read<SettingsProvider>();
+      if (!settings.isLoading) {
+        _initControllers();
+      }
+    }
   }
 
   @override
@@ -46,6 +62,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: _buildAppBar(),
       body: Consumer<SettingsProvider>(
         builder: (context, settings, child) {
+          // Actualizar el controller si el contenido ha cambiado y no está enfocado
+          if (!_headerController.selection.isValid &&
+              _headerController.text != settings.headerConfig.content) {
+            _headerController.text = settings.headerConfig.content;
+          }
+
           return ListView(
             padding: const EdgeInsets.all(AppDimensions.screenMargin),
             children: [
@@ -55,6 +77,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildHeaderCard(settings),
               const SizedBox(height: Spacing.md),
               _buildSignatureCard(settings),
+              const SizedBox(height: Spacing.md),
+              _buildPatientNameCard(settings),
 
               const SizedBox(height: Spacing.xl),
 
@@ -130,7 +154,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HapticFeedback.lightImpact();
                 settings.toggleHeader(value);
               },
-              activeColor: AppColors.primary,
             ),
           ),
 
@@ -244,7 +267,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HapticFeedback.lightImpact();
                 settings.toggleSignature(value);
               },
-              activeColor: AppColors.primary,
             ),
           ),
 
@@ -300,6 +322,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildPatientNameCard(SettingsProvider settings) {
+    return CustomCard(
+      enableAnimation: false,
+      child: _buildSettingRow(
+        title: 'Solicitar nombre del paciente',
+        subtitle: 'Pedir nombre al crear cada informe',
+        trailing: Switch.adaptive(
+          value: settings.askForPatientName,
+          onChanged: (value) {
+            HapticFeedback.lightImpact();
+            settings.toggleAskForPatientName(value);
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildAudioCard(SettingsProvider settings) {
     return CustomCard(
       enableAnimation: false,
@@ -315,7 +354,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HapticFeedback.lightImpact();
                 settings.togglePreviewAudio(value);
               },
-              activeColor: AppColors.primary,
             ),
           ),
 
@@ -365,7 +403,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HapticFeedback.lightImpact();
                 settings.toggleIncludeTranscriptionInCopy(value);
               },
-              activeColor: AppColors.primary,
             ),
           ),
 

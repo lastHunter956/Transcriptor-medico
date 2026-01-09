@@ -8,6 +8,8 @@ class ApiResponse {
   final double? confidence;
   final ApiMetadata? metadata;
   final ApiError? apiError;
+  final bool isLimitReached;
+  final String? limitMessage;
 
   const ApiResponse({
     required this.success,
@@ -18,12 +20,57 @@ class ApiResponse {
     this.confidence,
     this.metadata,
     this.apiError,
+    this.isLimitReached = false,
+    this.limitMessage,
   });
 
   /// Crea un objeto ApiResponse desde JSON exitoso
   /// Maneja múltiples formatos de respuesta de n8n
   factory ApiResponse.fromJson(Map<String, dynamic> json) {
-    // Verificar si hay error explícito
+    // 1. Verificar PRIMERO si es respuesta de límite alcanzado
+    // Esto maneja tanto el formato exitoso (lista) como el error 429 con mensaje de límite
+    final bool limitReached = json['alcanzado_limite'] == true ||
+        json['limitReached'] == true ||
+        json['reachedLimit'] == true ||
+        (json['error'] != null &&
+            json['error'].toString().toLowerCase().contains('límite'));
+
+    if (limitReached) {
+      String message = json['mensaje']?.toString() ??
+          json['message']?.toString() ??
+          json['error']?.toString() ??
+          'Límite alcanzado';
+
+      // Intentar enriquecer el mensaje con datos si existen (para el formato de error 429)
+      if (json['data'] != null && json['data'] is Map) {
+        try {
+          final data = json['data'];
+          // Limpiar el "=" que a veces viene de n8n (ej: "=15")
+          String cleanId(dynamic val) => val?.toString().replaceAll('=', '') ?? '';
+          
+          final current = cleanId(data['totalInformes'] ?? data['total_actual']);
+          final max = cleanId(data['limiteMaximo'] ?? data['limite_maximo']);
+          
+          if (current.isNotEmpty && max.isNotEmpty) {
+            // Si el mensaje ya no tiene los números, agregarlos
+            if (!message.contains('($current/$max)')) {
+               message = '$message ($current/$max)';
+            }
+          }
+        } catch (e) {
+          // Ignorar errores de formateo
+        }
+      }
+
+      return ApiResponse.limitReached(
+        userId: json['userId']?.toString() ?? 
+               (json['data'] != null ? json['data']['userId']?.toString().replaceAll('=', '') : '') ?? 
+               '',
+        message: message,
+      );
+    }
+
+    // 2. Si no es límite, verificar si hay otros errores
     if (json['success'] == false || json['error'] != null) {
       return ApiResponse(
         success: false,
@@ -103,6 +150,20 @@ class ApiResponse {
         error: 'LOCAL_ERROR',
         message: message,
       ),
+
+    );
+  }
+
+  /// Crea una respuesta de límite alcanzado
+  factory ApiResponse.limitReached({
+    required String userId,
+    required String message,
+  }) {
+    return ApiResponse(
+      success: true, // Es éxito en el sentido de que el server respondió bien
+      userId: userId,
+      isLimitReached: true,
+      limitMessage: message,
     );
   }
 

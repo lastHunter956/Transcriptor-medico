@@ -32,6 +32,7 @@ class _ResultScreenState extends State<ResultScreen>
     with SingleTickerProviderStateMixin {
   late Consultation _consultation;
   late TextEditingController _analysisController;
+  late TextEditingController _nameController;
   late TabController _tabController;
   bool _isEditMode = false;
   bool _hasUnsavedChanges = false;
@@ -45,7 +46,11 @@ class _ResultScreenState extends State<ResultScreen>
     _analysisController = TextEditingController(
       text: _stripHtmlTagsStatic(_consultation.formattedOutput),
     );
-    _analysisController.addListener(_onAnalysisChanged);
+    _nameController = TextEditingController(
+      text: _consultation.patientName ?? '',
+    );
+    _analysisController.addListener(_onContentChanged);
+    _nameController.addListener(_onContentChanged);
     _tabController = TabController(length: 2, vsync: this);
   }
 
@@ -63,13 +68,19 @@ class _ResultScreenState extends State<ResultScreen>
   @override
   void dispose() {
     _analysisController.dispose();
+    _nameController.dispose();
     _tabController.dispose();
     super.dispose();
   }
 
-  void _onAnalysisChanged() {
+  void _onContentChanged() {
     final cleanFormattedOutput = _stripHtmlTags(_consultation.formattedOutput);
-    final hasChanges = _analysisController.text != cleanFormattedOutput;
+    final hasAnalysisChanges = _analysisController.text != cleanFormattedOutput;
+    final hasNameChanges = _nameController.text.trim() !=
+        (_consultation.patientName ?? '');
+
+    final hasChanges = hasAnalysisChanges || hasNameChanges;
+    
     if (hasChanges != _hasUnsavedChanges) {
       setState(() => _hasUnsavedChanges = hasChanges);
     }
@@ -201,6 +212,11 @@ class _ResultScreenState extends State<ResultScreen>
           if (_consultation.headerText != null &&
               _consultation.headerText!.isNotEmpty)
             _buildHeaderSection(),
+
+          // Nombre del Paciente (Editable)
+          if (_consultation.patientName != null &&
+              _consultation.patientName!.isNotEmpty)
+            _buildPatientNameSection(),
 
           // Card de hallazgos principales
           if (_consultation.confidence != null) _buildHighlightsCard(),
@@ -548,6 +564,7 @@ class _ResultScreenState extends State<ResultScreen>
               setState(() {
                 _analysisController.text =
                     _stripHtmlTags(_consultation.formattedOutput);
+                _nameController.text = _consultation.patientName ?? '';
                 _hasUnsavedChanges = false;
               });
             },
@@ -569,9 +586,10 @@ class _ResultScreenState extends State<ResultScreen>
   }
 
   Future<void> _saveChanges() async {
-    // El usuario edita el formattedOutput (Informe Radiológico)
+    // El usuario edita el formattedOutput (Informe Radiológico) y el nombre
     final updatedConsultation = _consultation.copyWith(
       formattedOutput: _analysisController.text,
+      patientName: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
     );
 
     await context
@@ -587,6 +605,73 @@ class _ResultScreenState extends State<ResultScreen>
     _showSuccessToast(AppStrings.toastAnalysisUpdated);
   }
 
+
+
+  Widget _buildPatientNameSection() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: Spacing.lg),
+      child: CustomCard(
+        enableAnimation: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.lg,
+          vertical: Spacing.md,
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(Spacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.person_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Paciente',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                  _isEditMode
+                      ? TextField(
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.words,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 4),
+                            border: InputBorder.none,
+                            hintText: 'Nombre del paciente',
+                          ),
+                        )
+                      : Text(
+                          _consultation.patientName!,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _buildFormattedOutput({bool? includeTranscription}) {
     final settings = context.read<SettingsProvider>();
     final shouldIncludeTranscription =
@@ -597,6 +682,13 @@ class _ResultScreenState extends State<ResultScreen>
     if (_consultation.headerText != null &&
         _consultation.headerText!.isNotEmpty) {
       buffer.writeln(_consultation.headerText);
+      buffer.writeln();
+    }
+
+    // Incluir nombre del paciente si existe
+    if (_consultation.patientName != null &&
+        _consultation.patientName!.isNotEmpty) {
+      buffer.writeln('PACIENTE: ${_consultation.patientName}');
       buffer.writeln();
     }
 

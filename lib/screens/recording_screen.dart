@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import '../services/audio_service.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_card.dart';
+import '../widgets/patient_name_dialog.dart';
 import 'processing_screen.dart';
 
 class RecordingScreen extends StatefulWidget {
@@ -660,9 +661,14 @@ class _RecordingScreenState extends State<RecordingScreen>
     });
   }
 
-  void _navigateToProcessing() {
+  Future<void> _navigateToProcessing() async {
     if (_recordedPath == null) return;
     HapticFeedback.mediumImpact();
+
+    // Solicitar nombre del paciente si está habilitado
+    final (shouldContinue, patientName) = await showPatientNameDialogAndContinue(context);
+    
+    if (!shouldContinue || !mounted) return;
 
     Navigator.pushReplacement(
       context,
@@ -670,6 +676,7 @@ class _RecordingScreenState extends State<RecordingScreen>
         builder: (context) => ProcessingScreen(
           audioPath: _recordedPath!,
           isFromRecording: true,
+          patientName: patientName,
         ),
       ),
     );

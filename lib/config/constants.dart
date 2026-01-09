@@ -2,7 +2,7 @@
 class AppConstants {
   // API - Webhook de producción
   static const String baseApiUrl = 'https://n8n-practica.jesus-martinez.me';
-  static const String webhookPath = '/webhook-test/transcriptor_medico';
+  static const String webhookPath = '/webhook/transcriptor_medico';
   static const String defaultApiUrl = '$baseApiUrl$webhookPath';
   static const Duration apiTimeout = Duration(minutes: 5);
   static const int maxRetries = 3;
@@ -25,19 +25,21 @@ class AppConstants {
 
   // Base de datos
   static const String databaseName = 'transcriptor_medico.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   // Tablas
   static const String tableConsultations = 'consultations';
   static const String tableSignatures = 'signatures';
 
   // SharedPreferences keys
+  static const String keyUserId = 'persistent_user_id';
   static const String keyHeaderConfig = 'header_config';
   static const String keySignatureEnabled = 'signature_enabled';
   static const String keySelectedSignatureId = 'selected_signature_id';
   static const String keyPreviewAudioEnabled = 'preview_audio_enabled';
   static const String keyApiUrl = 'api_url';
   static const String keyRecordingQuality = 'recording_quality';
+  static const String keyAskForPatientName = 'ask_for_patient_name';
 
   // Formatos de fecha
   static const String dateFormatDMY = 'dd/MM/yyyy HH:mm';
@@ -74,8 +76,8 @@ class AppStrings {
   static const String success = 'Éxito';
   static const String error = 'Error';
 
-  // Home
-  static const String homeTitle = 'Transcripción Médica';
+  // Títulos de pantalla
+  static const String homeTitle = 'MediScribe';
   static const String homeQuestion = '¿Cómo deseas crear el informe?';
   static const String recordAudio = 'Grabar Audio';
   static const String selectAudio = 'Seleccionar Audio';

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -12,6 +13,7 @@ import '../services/audio_service.dart';
 import '../widgets/custom_card.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
+import '../widgets/patient_name_dialog.dart';
 import 'recording_screen.dart';
 import 'processing_screen.dart';
 import 'history_screen.dart';
@@ -393,12 +395,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final savedPath = await AudioService.instance.saveSelectedFile(file);
 
         if (context.mounted) {
+          // Solicitar nombre del paciente si está habilitado
+          final (shouldContinue, patientName) = await showPatientNameDialogAndContinue(context);
+          
+          if (!shouldContinue || !context.mounted) return;
+          
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => ProcessingScreen(
                 audioPath: savedPath,
                 isFromRecording: false,
+                patientName: patientName,
               ),
             ),
           );
@@ -413,17 +421,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _handleWriteText(BuildContext context) {
     final textController = TextEditingController();
+    // Guardar el contexto de HomeScreen para usarlo después
+    final homeContext = context;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildTextInputSheet(context, textController),
+      builder: (sheetContext) => _buildTextInputSheet(sheetContext, textController, homeContext),
     );
   }
 
   Widget _buildTextInputSheet(
-      BuildContext context, TextEditingController controller) {
+      BuildContext sheetContext, TextEditingController controller, BuildContext homeContext) {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.cardBg,
@@ -432,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
         child: Padding(
@@ -485,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   Expanded(
                     child: SecondaryButton(
                       text: 'Cancelar',
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.pop(sheetContext),
                     ),
                   ),
                   const SizedBox(width: AppDimensions.paddingM),
@@ -500,10 +510,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           icon: Icons.send_rounded,
                           onPressed: isValid
                               ? () {
-                                  Navigator.pop(context);
+                                  final text = controller.text.trim();
+                                  Navigator.pop(sheetContext);
+                                  // Usar homeContext (el de HomeScreen) que sí estará mounted
                                   _navigateToTextProcessing(
-                                    context,
-                                    controller.text.trim(),
+                                    homeContext,
+                                    text,
                                   );
                                 }
                               : null,
@@ -521,12 +533,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  void _navigateToTextProcessing(BuildContext context, String text) {
+  Future<void> _navigateToTextProcessing(BuildContext context, String text) async {
+    debugPrint('🚀 _navigateToTextProcessing: Iniciando...');
+    // Solicitar nombre del paciente si está habilitado
+    final (shouldContinue, patientName) = await showPatientNameDialogAndContinue(context);
+    
+    debugPrint('🚀 Después del diálogo: shouldContinue=$shouldContinue, patientName=$patientName');
+    debugPrint('🚀 context.mounted: ${context.mounted}');
+    
+    if (!shouldContinue) {
+      debugPrint('❌ Usuario canceló el diálogo');
+      return;
+    }
+    
+    if (!context.mounted) {
+      debugPrint('❌ Context no está mounted');
+      return;
+    }
+    
+    debugPrint('✅ Navegando a ProcessingScreen...');
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => ProcessingScreen(
           inputText: text,
+          patientName: patientName,
         ),
       ),
     );

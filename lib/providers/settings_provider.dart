@@ -19,6 +19,7 @@ class SettingsProvider extends ChangeNotifier {
   String _recordingQuality = AppConstants.qualityHigh;
   bool _isLoading = true;
   bool _includeTranscriptionInCopy = false;
+  bool _askForPatientName = false;
 
   // Getters
   HeaderConfig get headerConfig => _headerConfig;
@@ -30,6 +31,7 @@ class SettingsProvider extends ChangeNotifier {
   String get recordingQuality => _recordingQuality;
   bool get isLoading => _isLoading;
   bool get includeTranscriptionInCopy => _includeTranscriptionInCopy;
+  bool get askForPatientName => _askForPatientName;
 
   SettingsProvider() {
     _initSettings();
@@ -194,6 +196,13 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Activa/desactiva solicitar nombre del paciente
+  void toggleAskForPatientName(bool enabled) {
+    _askForPatientName = enabled;
+    _saveSettings();
+    notifyListeners();
+  }
+
   // ==================== PERSISTENCIA ====================
 
   /// Guarda la configuración en SharedPreferences
@@ -212,6 +221,7 @@ class SettingsProvider extends ChangeNotifier {
         'include_transcription_in_copy', _includeTranscriptionInCopy);
     await prefs.setString(AppConstants.keyApiUrl, _apiUrl);
     await prefs.setString(AppConstants.keyRecordingQuality, _recordingQuality);
+    await prefs.setBool(AppConstants.keyAskForPatientName, _askForPatientName);
   }
 
   /// Carga la configuración desde SharedPreferences
@@ -243,6 +253,8 @@ class SettingsProvider extends ChangeNotifier {
     _apiUrl = prefs.getString(AppConstants.keyApiUrl) ?? '';
     _recordingQuality = prefs.getString(AppConstants.keyRecordingQuality) ??
         AppConstants.qualityHigh;
+    _askForPatientName =
+        prefs.getBool(AppConstants.keyAskForPatientName) ?? false;
 
     // Configurar API service - SIEMPRE configurar, incluso si está vacío
     // para que use la URL por defecto

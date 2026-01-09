@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     
     <application
-        android:label="Transcriptor Médico"
+        android:label="MediScribe"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:requestLegacyExternalStorage="true">
@@ -59,6 +59,22 @@
     
     <!-- Queries for sharing intents (Android 11+) -->
     <queries>
+        <!-- Permite abrir navegadores y otros enlaces generales -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="http"/>
+        </intent>
+        <!-- Permite abrir WhatsApp específicamente -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="whatsapp"/>
+        </intent>
+        
+        <!-- Compatibilidad con share_plus y open_file -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:mimeType="*/*"/>

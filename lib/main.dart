@@ -7,6 +7,7 @@ import 'config/theme.dart';
 import 'providers/settings_provider.dart';
 import 'providers/consultation_provider.dart';
 import 'services/database_service.dart';
+import 'services/user_id_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -30,14 +31,17 @@ void main() async {
   // Inicializar base de datos
   await DatabaseService.instance.database;
 
+  // Inicializar userId persistente
+  await UserIdService.instance.initialize();
+
   // Inicializar datos de localización para fechas en español
   await initializeDateFormatting('es', null);
 
-  runApp(const TranscriptorMedicoApp());
+  runApp(const MediScribeApp());
 }
 
-class TranscriptorMedicoApp extends StatelessWidget {
-  const TranscriptorMedicoApp({super.key});
+class MediScribeApp extends StatelessWidget {
+  const MediScribeApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +51,7 @@ class TranscriptorMedicoApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ConsultationProvider()),
       ],
       child: MaterialApp(
-        title: 'Transcripción Médica',
+        title: 'MediScribe',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const HomeScreen(),

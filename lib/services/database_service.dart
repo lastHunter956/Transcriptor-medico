@@ -28,6 +28,7 @@ class DatabaseService {
       path,
       version: AppConstants.databaseVersion,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
@@ -46,7 +47,8 @@ class DatabaseService {
         formatted_output TEXT NOT NULL,
         confidence REAL,
         header_text TEXT,
-        signature_text TEXT
+        signature_text TEXT,
+        patient_name TEXT
       )
     ''');
 
@@ -66,6 +68,17 @@ class DatabaseService {
         is_default INTEGER DEFAULT 0
       )
     ''');
+  }
+
+  /// Actualiza la base de datos cuando cambia la versión
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Agregar columna patient_name a consultas existentes
+      await db.execute('''
+        ALTER TABLE ${AppConstants.tableConsultations}
+        ADD COLUMN patient_name TEXT
+      ''');
+    }
   }
 
   // ==================== MÉTODOS PARA CONSULTAS ====================

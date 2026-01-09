@@ -3,29 +3,61 @@ import 'package:flutter/foundation.dart';
 import '../models/consultation.dart';
 import '../services/database_service.dart';
 
+enum ConsultationFilter { all, audio, text }
+enum ConsultationSort { newest, oldest }
+
 /// Provider para manejar el historial de consultas
 class ConsultationProvider extends ChangeNotifier {
   List<Consultation> _consultations = [];
   bool _isLoading = false;
   String _searchQuery = '';
+  ConsultationFilter _filter = ConsultationFilter.all;
+  ConsultationSort _sort = ConsultationSort.newest;
 
   // Getters
   List<Consultation> get consultations => _filteredConsultations;
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
   bool get isEmpty => _consultations.isEmpty;
+  ConsultationFilter get filter => _filter;
+  ConsultationSort get sort => _sort;
 
-  /// Retorna las consultas filtradas por búsqueda
+  /// Retorna las consultas filtradas por búsqueda, tipo y orden
   List<Consultation> get _filteredConsultations {
-    if (_searchQuery.isEmpty) {
-      return _consultations;
+    List<Consultation> result = List.from(_consultations);
+
+    // 1. Aplicar búsqueda
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      result = result.where((c) {
+        final matchesContent = c.analysis.toLowerCase().contains(query) ||
+            c.transcript.toLowerCase().contains(query);
+        final matchesPatient = c.patientName?.toLowerCase().contains(query) ?? false;
+        return matchesContent || matchesPatient;
+      }).toList();
     }
 
-    final query = _searchQuery.toLowerCase();
-    return _consultations.where((c) {
-      return c.analysis.toLowerCase().contains(query) ||
-          c.transcript.toLowerCase().contains(query);
-    }).toList();
+    // 2. Aplicar filtro por tipo
+    if (_filter != ConsultationFilter.all) {
+      result = result.where((c) {
+        if (_filter == ConsultationFilter.audio) {
+          return c.type == ConsultationType.audio;
+        } else {
+          return c.type == ConsultationType.text;
+        }
+      }).toList();
+    }
+
+    // 3. Aplicar ordenamiento
+    result.sort((a, b) {
+      if (_sort == ConsultationSort.newest) {
+        return b.timestamp.compareTo(a.timestamp);
+      } else {
+        return a.timestamp.compareTo(b.timestamp);
+      }
+    });
+
+    return result;
   }
 
   ConsultationProvider() {
@@ -109,6 +141,18 @@ class ConsultationProvider extends ChangeNotifier {
   /// Limpia la búsqueda
   void clearSearch() {
     _searchQuery = '';
+    notifyListeners();
+  }
+
+  /// Cambia el filtro de tipo
+  void setFilter(ConsultationFilter filter) {
+    _filter = filter;
+    notifyListeners();
+  }
+
+  /// Cambia el ordenamiento
+  void setSort(ConsultationSort sort) {
+    _sort = sort;
     notifyListeners();
   }
 

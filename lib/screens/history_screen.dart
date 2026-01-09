@@ -235,55 +235,133 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
           const Spacer(),
-          // Filtro por tipo (opcional)
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.md,
-              vertical: Spacing.xs,
+          // Filtro Interactivo
+          PopupMenuButton<dynamic>(
+            position: PopupMenuPosition.under,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-            decoration: BoxDecoration(
-              color: AppColors.chipBackground,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.sort_rounded,
-                  size: 14,
-                  color: AppColors.textTertiary,
-                ),
-                const SizedBox(width: Spacing.xs),
-                Text(
-                  'Recientes',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textTertiary,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.md,
+                vertical: Spacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.chipBackground,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.sort_rounded,
+                    size: 14,
+                    color: AppColors.primary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: Spacing.xs),
+                  Text(
+                    _getFilterLabel(provider),
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            itemBuilder: (context) => [
+              // Sección de Ordenamiento
+              const PopupMenuItem(
+                enabled: false,
+                height: 32,
+                child: Text('ORDENAR POR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+              CheckedPopupMenuItem<ConsultationSort>(
+                value: ConsultationSort.newest,
+                checked: provider.sort == ConsultationSort.newest,
+                padding: EdgeInsets.zero,
+                child: const Text('Más recientes'),
+              ),
+              CheckedPopupMenuItem<ConsultationSort>(
+                value: ConsultationSort.oldest,
+                checked: provider.sort == ConsultationSort.oldest,
+                padding: EdgeInsets.zero,
+                child: const Text('Más antiguos'),
+              ),
+              const PopupMenuDivider(),
+              // Sección de Tipo
+              const PopupMenuItem(
+                enabled: false,
+                height: 32,
+                child: Text('FILTRAR POR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+               CheckedPopupMenuItem<ConsultationFilter>(
+                value: ConsultationFilter.all,
+                checked: provider.filter == ConsultationFilter.all,
+                padding: EdgeInsets.zero,
+                child: const Text('Todos'),
+              ),
+              CheckedPopupMenuItem<ConsultationFilter>(
+                value: ConsultationFilter.audio,
+                checked: provider.filter == ConsultationFilter.audio,
+                padding: EdgeInsets.zero,
+                child: const Text('Solo Audio'),
+              ),
+              CheckedPopupMenuItem<ConsultationFilter>(
+                value: ConsultationFilter.text,
+                checked: provider.filter == ConsultationFilter.text,
+                padding: EdgeInsets.zero,
+                child: const Text('Solo Texto'),
+              ),
+            ],
+            onSelected: (value) {
+              if (value is ConsultationSort) {
+                provider.setSort(value);
+              } else if (value is ConsultationFilter) {
+                provider.setFilter(value);
+              }
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildConsultationCard(Consultation consultation, int index) {
-    final dateFormat = DateFormat('dd MMM yyyy');
-    final timeFormat = DateFormat('HH:mm');
 
-    // Usar formattedOutput (informe) y limpiar HTML
-    final rawPreview = consultation.formattedOutput.isNotEmpty
-        ? consultation.formattedOutput
-        : consultation.analysis;
-    final cleanPreview = rawPreview
-        .replaceAll(RegExp(r'<[^>]*>'), '') // Eliminar etiquetas HTML
-        .replaceAll(RegExp(r'[#*]'), '') // Eliminar markdown
-        .replaceAll(RegExp(r'\s+'), ' ') // Normalizar espacios
-        .trim();
-    final preview = cleanPreview.length > AppConstants.historyPreviewMaxChars
-        ? '${cleanPreview.substring(0, AppConstants.historyPreviewMaxChars)}...'
-        : cleanPreview;
+  String _getFilterLabel(ConsultationProvider provider) {
+    if (provider.filter == ConsultationFilter.all) return 'Todos';
+    if (provider.filter == ConsultationFilter.audio) return 'Audio';
+    if (provider.filter == ConsultationFilter.text) return 'Texto';
+    return 'Filtros';
+  }
+
+  Widget _buildConsultationCard(Consultation consultation, int index) {
+    // Usar locale español 'es'
+    final dateFormat = DateFormat('dd MMM yyyy', 'es');
+    final timeFormat = DateFormat('HH:mm a', 'es');
+
+    // Determinar si mostrar nombre del paciente o preview del informe
+    final bool hasPatientName = consultation.patientName != null && 
+                                 consultation.patientName!.isNotEmpty;
+    
+    final String displayText;
+    if (hasPatientName) {
+      // Mostrar nombre del paciente
+      displayText = consultation.patientName!;
+    } else {
+      // Mostrar preview del informe (lógica existente)
+      final rawPreview = consultation.formattedOutput.isNotEmpty
+          ? consultation.formattedOutput
+          : consultation.analysis;
+      final cleanPreview = rawPreview
+          .replaceAll(RegExp(r'<[^>]*>'), '') // Eliminar etiquetas HTML
+          .replaceAll(RegExp(r'[#*]'), '') // Eliminar markdown
+          .replaceAll(RegExp(r'\s+'), ' ') // Normalizar espacios
+          .trim();
+      displayText = cleanPreview.length > AppConstants.historyPreviewMaxChars
+          ? '${cleanPreview.substring(0, AppConstants.historyPreviewMaxChars)}...'
+          : cleanPreview;
+    }
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -366,15 +444,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       const SizedBox(height: Spacing.xs),
 
-                      // Preview del informe
-                      Text(
-                        preview,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                          height: 1.4,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      // Nombre del paciente o preview del informe
+                      Row(
+                        children: [
+                          if (hasPatientName) ...[
+                            Icon(
+                              Icons.person_outline_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: Spacing.xs),
+                          ],
+                          Expanded(
+                            child: Text(
+                              displayText,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: hasPatientName 
+                                    ? AppColors.textPrimary 
+                                    : AppColors.textSecondary,
+                                fontWeight: hasPatientName 
+                                    ? FontWeight.w600 
+                                    : FontWeight.normal,
+                                height: 1.4,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
 
                       const SizedBox(height: Spacing.sm),

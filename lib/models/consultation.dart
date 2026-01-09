@@ -16,6 +16,7 @@ class Consultation {
   final double? confidence;
   final String? headerText;
   final String? signatureText;
+  final String? patientName;
 
   Consultation({
     String? id,
@@ -29,6 +30,7 @@ class Consultation {
     this.confidence,
     this.headerText,
     this.signatureText,
+    this.patientName,
   }) : id = id ?? const Uuid().v4(),
        timestamp = timestamp ?? DateTime.now();
 
@@ -45,6 +47,7 @@ class Consultation {
     double? confidence,
     String? headerText,
     String? signatureText,
+    String? patientName,
   }) {
     return Consultation(
       id: id ?? this.id,
@@ -58,6 +61,7 @@ class Consultation {
       confidence: confidence ?? this.confidence,
       headerText: headerText ?? this.headerText,
       signatureText: signatureText ?? this.signatureText,
+      patientName: patientName ?? this.patientName,
     );
   }
 
@@ -75,6 +79,7 @@ class Consultation {
       'confidence': confidence,
       'header_text': headerText,
       'signature_text': signatureText,
+      'patient_name': patientName,
     };
   }
 
@@ -95,6 +100,7 @@ class Consultation {
       confidence: map['confidence'] as double?,
       headerText: map['header_text'] as String?,
       signatureText: map['signature_text'] as String?,
+      patientName: map['patient_name'] as String?,
     );
   }
 

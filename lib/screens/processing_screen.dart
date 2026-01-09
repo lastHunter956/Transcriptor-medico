@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 
 import '../config/theme.dart';
 import '../config/constants.dart';
@@ -12,22 +11,26 @@ import '../models/api_response.dart';
 import '../providers/settings_provider.dart';
 import '../providers/consultation_provider.dart';
 import '../services/api_service.dart';
+import '../services/user_id_service.dart';
 // loading_indicator ya no necesario aquí
 import '../widgets/custom_button.dart';
 import '../widgets/custom_card.dart';
 import 'result_screen.dart';
 import 'home_screen.dart';
+import 'limit_reached_screen.dart';
 
 class ProcessingScreen extends StatefulWidget {
   final String? audioPath;
   final String? inputText;
   final bool isFromRecording;
+  final String? patientName;
 
   const ProcessingScreen({
     super.key,
     this.audioPath,
     this.inputText,
     this.isFromRecording = false,
+    this.patientName,
   });
 
   @override
@@ -72,7 +75,10 @@ class _ProcessingScreenState extends State<ProcessingScreen>
     );
     _pulseController.repeat(reverse: true);
 
-    _startProcessing();
+    // Iniciar procesamiento después de que el widget esté construido
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startProcessing();
+    });
   }
 
   @override
@@ -303,9 +309,10 @@ class _ProcessingScreenState extends State<ProcessingScreen>
   }
 
   Future<void> _startProcessing() async {
-    if (_isCancelled) return;
+    if (_isCancelled || !mounted) return;
 
-    final userId = const Uuid().v4();
+    final userId = UserIdService.instance.userId;
+    debugPrint('🆔 UserId: $userId');
 
     try {
       ApiResponse response;
@@ -316,15 +323,30 @@ class _ProcessingScreenState extends State<ProcessingScreen>
         response = await _processText(userId);
       }
 
-      if (_isCancelled) return;
+      if (_isCancelled || !mounted) return;
+
+      if (response.isLimitReached) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => LimitReachedScreen(
+              message: response.limitMessage ?? 'Límite alcanzado',
+              userId: response.userId,
+            ),
+          ),
+        );
+        return;
+      }
 
       if (response.success) {
-        await _saveAndNavigate(response);
+        await _saveAndNavigate(response, widget.patientName);
       } else {
         _showError(response.error ?? AppStrings.errorGeneral);
       }
-    } catch (e) {
-      if (!_isCancelled) {
+    } catch (e, stackTrace) {
+      debugPrint('❌ Error en _startProcessing: $e');
+      debugPrint('📚 StackTrace: $stackTrace');
+      if (!_isCancelled && mounted) {
         _showError(e.toString());
       }
     }
@@ -433,7 +455,7 @@ class _ProcessingScreenState extends State<ProcessingScreen>
     }
   }
 
-  Future<void> _saveAndNavigate(ApiResponse response) async {
+  Future<void> _saveAndNavigate(ApiResponse response, String? patientName) async {
     final settings = context.read<SettingsProvider>();
 
     final consultation = Consultation(
@@ -446,6 +468,7 @@ class _ProcessingScreenState extends State<ProcessingScreen>
       confidence: response.confidence,
       headerText: settings.getHeaderText(),
       signatureText: settings.getSignatureText(),
+      patientName: patientName,
     );
 
     // Guardar en base de datos
@@ -460,6 +483,257 @@ class _ProcessingScreenState extends State<ProcessingScreen>
         ),
       );
     }
+  }
+
+  Future<String?> _showPatientNameDialog() async {
+    final controller = TextEditingController();
+
+    return await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
+        ),
+        backgroundColor: Colors.transparent,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 400),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.cardBg,
+                AppColors.cardBg.withOpacity(0.95),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.1),
+                blurRadius: 40,
+                spreadRadius: 5,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.paddingXL),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Icono con animación
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.elasticOut,
+                  builder: (context, value, child) {
+                    return Transform.scale(
+                      scale: value,
+                      child: child,
+                    );
+                  },
+                  child: Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withOpacity(0.3),
+                          blurRadius: 20,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.person_outline_rounded,
+                      color: Colors.white,
+                      size: 40,
+                    ),
+                  ),
+                ),
+                
+                const SizedBox(height: Spacing.xl),
+                
+                // Título
+                Text(
+                  'Nombre del Paciente',
+                  style: AppTextStyles.heading2.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                
+                const SizedBox(height: Spacing.sm),
+                
+                // Subtítulo
+                Text(
+                  'Ingresa el nombre para identificar este informe',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                
+                const SizedBox(height: Spacing.xxl),
+                
+                // Campo de texto mejorado
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Ej: Juan Pérez González',
+                    hintStyle: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                    prefixIcon: Container(
+                      margin: const EdgeInsets.all(Spacing.sm),
+                      padding: const EdgeInsets.all(Spacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(Spacing.sm),
+                      ),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    filled: true,
+                    fillColor: AppColors.inputBackground,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                      borderSide: BorderSide(
+                        color: AppColors.borderLight.withOpacity(0.5),
+                        width: 1,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 2,
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: Spacing.lg,
+                      vertical: Spacing.lg,
+                    ),
+                  ),
+                  onSubmitted: (value) {
+                    final name = value.trim();
+                    if (name.isNotEmpty) {
+                      Navigator.pop(context, name);
+                    }
+                  },
+                ),
+                
+                const SizedBox(height: Spacing.xxl),
+                
+                // Botones
+                Row(
+                  children: [
+                    // Botón Cancelar
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context, null),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textSecondary,
+                          side: BorderSide(
+                            color: AppColors.borderLight,
+                            width: 1.5,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Spacing.lg,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                          ),
+                        ),
+                        child: Text(
+                          'Cancelar',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    
+                    const SizedBox(width: Spacing.md),
+                    
+                    // Botón Continuar (con gradiente)
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGradient,
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withOpacity(0.3),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            HapticFeedback.mediumImpact();
+                            final name = controller.text.trim();
+                            if (name.isEmpty) {
+                              Navigator.pop(context, null);
+                            } else {
+                              Navigator.pop(context, name);
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: Spacing.lg,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Continuar',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: Spacing.sm),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showCancelDialog() {

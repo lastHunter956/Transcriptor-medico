@@ -421,7 +421,10 @@ class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return Colors.white;
           }
-          return AppColors.textTertiary;
+          if (states.contains(WidgetState.disabled)) {
+            return AppColors.textDisabled;
+          }
+          return Colors.white;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -429,7 +432,19 @@ class AppTheme {
           }
           return AppColors.borderLight;
         }),
-        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.transparent;
+          }
+          return AppColors.textTertiary.withOpacity(0.3);
+        }),
+        thumbIcon: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const Icon(Icons.check_rounded, color: AppColors.primary, size: 16);
+          }
+          return const Icon(Icons.close_rounded, color: AppColors.textTertiary, size: 16);
+        }),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {

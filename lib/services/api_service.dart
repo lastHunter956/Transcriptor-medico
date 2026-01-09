@@ -208,11 +208,29 @@ class ApiService {
     if (response.statusCode == 200) {
       final data = response.data;
 
-      // Si la respuesta es un String, intentar parsearlo como JSON
       Map<String, dynamic> jsonData;
-      if (data is String) {
+      if (data is List) {
+        // Caso especial: El webhook retorna una lista cuando se alcanza el límite
+        if (data.isNotEmpty && data.first is Map) {
+          jsonData = data.first as Map<String, dynamic>;
+          debugPrint('⚠️ Respuesta es una Lista, usando primer elemento: $jsonData');
+        } else {
+          debugPrint('⚠️ Respuesta es una Lista vacía o inválida');
+          return ApiResponse.error(
+            'Formato de respuesta inválido (Lista)',
+            userId: userId,
+          );
+        }
+      } else if (data is String) {
         try {
-          jsonData = jsonDecode(data);
+          final decoded = jsonDecode(data);
+          if (decoded is List && decoded.isNotEmpty) {
+             jsonData = decoded.first as Map<String, dynamic>;
+          } else if (decoded is Map<String, dynamic>) {
+             jsonData = decoded;
+          } else {
+             throw FormatException('Formato no soportado');
+          }
         } catch (e) {
           // Si no es JSON, crear respuesta con el texto como análisis
           debugPrint('⚠️ Respuesta no es JSON, usando como texto: $data');
@@ -267,7 +285,30 @@ class ApiService {
       }
     }
 
-    // Manejar errores HTTP
+
+
+    // Manejar errores HTTP específicos para límite de uso
+    if (response.statusCode == 429) {
+      debugPrint('⚠️ HTTP 429 detectado: Posible límite alcanzado');
+      // Intentar parsear el body incluso si es 429
+      try {
+        if (response.data != null) {
+          // Reutilizar la lógica de procesamiento para ver si es un mensaje de límite
+          // Simulamos un status 200 para usar el parser de JSON
+          response.statusCode = 200; 
+          return _processResponse(response, userId);
+        }
+      } catch (e) {
+        debugPrint('❌ Error parseando body de 429: $e');
+      }
+      
+      return ApiResponse.limitReached(
+        userId: userId,
+        message: 'Límite de solicitudes alcanzado. Por favor espera un momento.',
+      );
+    }
+
+    // Manejar otros errores HTTP
     debugPrint('❌ Error HTTP: ${response.statusCode}');
     return ApiResponse.error(
       _getErrorMessage(response.statusCode),
